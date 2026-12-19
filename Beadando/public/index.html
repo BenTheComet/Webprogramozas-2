@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autószerelő Műhely – Belső Rendszer</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      margin: 0;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+      background: #1e293b;
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; margin-bottom: 20px; }
+    form {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    input, textarea, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+    textarea {
+      grid-column: 1 / -1;
+      resize: vertical;
+      min-height: 70px;
+    }
+    .submit-btn {
+      grid-column: 1 / -1;
+      background: #3b82f6;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .submit-btn:hover { background: #2563eb; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+    .car-details { flex: 1; }
+    .car-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .plate {
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+      border-left: 5px solid #2563eb;
+    }
+    .car-name { font-weight: 600; font-size: 1.05rem; }
+    .car-issue { color: #cbd5e1; font-size: 0.9rem; margin: 0; }
+    .solve-btn {
+      background: #10b981;
+      border: none;
+      font-weight: 600;
+      padding: 10px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .solve-btn:hover { background: #059669; }
+    .empty { color: #64748b; text-align: center; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Műhely – Aktív munkalapok</h1>
+
+    <form id="carForm">
+      <input type="text" id="brandInput" placeholder="Márka (pl. BMW)" required>
+      <input type="text" id="modelInput" placeholder="Modell (pl. E46 320d)" required>
+      <input type="text" id="plateInput" placeholder="Rendszám (pl. ABC-123)" required>
+      <textarea id="issueInput" placeholder="Mi a hiba? (pl. kuplung csúszik, olajcsere...)" required></textarea>
+      <button type="submit" class="submit-btn">Autó felvétele a rendszerbe</button>
+    </form>
+
+    <ul id="carList"></ul>
+  </div>
+
+  <script>
+    const carForm = document.getElementById('carForm');
+    const brandInput = document.getElementById('brandInput');
+    const modelInput = document.getElementById('modelInput');
+    const plateInput = document.getElementById('plateInput');
+    const issueInput = document.getElementById('issueInput');
+    const carList = document.getElementById('carList');
+
+    async function loadCars() {
+      const res = await fetch('/api/cars');
+      const cars = await res.json();
+      carList.innerHTML = '';
+
+      if (cars.length === 0) {
+        carList.innerHTML = '<li class="empty">Jelenleg nincs bent autó a műhelyben.</li>';
+        return;
+      }
+
+      cars.forEach(car => {
+        const li = document.createElement('li');
+
+        const details = document.createElement('div');
+        details.className = 'car-details';
+
+        const header = document.createElement('div');
+        header.className = 'car-header';
+
+        const plate = document.createElement('span');
+        plate.className = 'plate';
+        plate.textContent = car.plate;
+
+        const name = document.createElement('span');
+        name.className = 'car-name';
+        name.textContent = `${car.brand} ${car.model}`;
+
+        header.append(plate, name);
+
+        const issue = document.createElement('p');
+        issue.className = 'car-issue';
+        issue.textContent = car.issue;
+
+        details.append(header, issue);
+
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '8px';
+
+        const editBtn = document.createElement('button');
+        editBtn.textContent = 'Szerkesztés';
+        editBtn.style.background = '#f59e0b';
+        editBtn.style.border = 'none';
+        editBtn.style.fontWeight = '600';
+        editBtn.style.cursor = 'pointer';
+        editBtn.onclick = () => editCar(car);
+
+        const solveBtn = document.createElement('button');
+        solveBtn.className = 'solve-btn';
+        solveBtn.textContent = 'Megoldva';
+        solveBtn.onclick = () => solveCar(car._id);
+
+        actions.append(editBtn, solveBtn);
+        li.append(details, actions);
+        carList.appendChild(li);
+      });
+    }
+
+    carForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/cars', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brand: brandInput.value,
+          model: modelInput.value,
+          plate: plateInput.value,
+          issue: issueInput.value
+        })
+      });
+      carForm.reset();
+      loadCars();
+    });
+
+    async function solveCar(id) {
+      await fetch(`/api/cars/${id}`, { method: 'DELETE' });
+      loadCars();
+    }
+
+    async function editCar(car) {
+      const newIssue = prompt('Új hibaleírás:', car.issue);
+      if (!newIssue) return;
+
+      await fetch(`/api/cars/${car._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brand: car.brand,
+          model: car.model,
+          plate: car.plate,
+          issue: newIssue
+        })
+      });
+      loadCars();
+    }
+
+    loadCars();
+  </script>
+</body>
+</html>
